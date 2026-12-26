@@ -57,6 +57,12 @@ Startup shape is explicit and caller-owned. Use `app.WithConcurrentStartup` only
 
 ## Examples
 
+Use `testkit.TestComponent` for providers that support repeated stop and
+deadline recovery. Use `testkit.FailWriter` for partial writes and
+`testkit.ScriptedTransport` for a known HTTP sequence. Check `Verify` and
+the business result. Use `replay` for sanitized, trusted recordings, one
+execution ID per independent workflow. Keep secrets out of typed recordings.
+
 - `examples/sqlite`: minimal lifecycle component usage.
 - `examples/advanced-jobs`: capability plus HTTP and CLI adapters.
 - `examples/ai-cli`: AI component wrapping Charm Fantasy for a single CLI prompt.

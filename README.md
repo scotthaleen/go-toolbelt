@@ -30,7 +30,7 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `sqlite`: a small `go-app` component that owns a SQLite `*sql.DB` lifecycle.
 - `strictjson`: bounded, standard-library-only JSON decoding with recursive
   duplicate-name rejection and redacted structural errors.
-- `testkit`: lifecycle contract tests for `app.Provider` implementations.
+- `testkit`: lifecycle contracts, scripted HTTP responses and partial write failures.
 - `supervisor`: restartable worker functions with per-worker budgets and failure escalation.
 - `workerpool`: bounded workers, cancelable queue admission and ordered shutdown.
 
@@ -274,6 +274,22 @@ Register with `app.Managed(pool)` before producers, or call `Start` and
 returns `workerpool.ErrFull` immediately on saturation. Handlers own job
 errors. Shutdown drains by default. `CancelOnStop: true` or a shutdown
 deadline cancels handlers and skips queued work. Handlers must cooperate.
+
+## Fault injection
+
+Use `testkit.FailWriter(n, err)` to fail after `n` bytes, including partial
+writes. For independent concurrent workflows, give each its own HTTP script:
+
+```go
+script := testkit.ScriptedTransport(
+    testkit.HTTPStep{Err: io.ErrUnexpectedEOF},
+    testkit.HTTPStep{StatusCode: 503},
+    testkit.HTTPStep{Method: "GET", Path: "/stock", StatusCode: 200, Body: "7"},
+)
+client := &http.Client{Transport: script}
+// Exercise the caller with client and assert its result.
+if err := script.Verify(); err != nil { t.Fatal(err) }
+```
 
 ## Component contract tests
 
