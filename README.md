@@ -15,6 +15,7 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
   reports publications, per-subscriber deliveries and drops, and current
   subscribers. `JSONPublisherWithError[T](w, onError)` reports write and
   encoding errors to a concurrency-safe callback.
+- `health`: bounded dependency checks, structured reports and an HTTP readiness handler.
 - `httpserver`: router-independent standard-library HTTP server lifecycle.
 - `localgateway`: protected local HTTP over Unix domain sockets or Windows named pipes.
 - `logging`: `log/slog` setup helpers, including `-v/-vv/-vvv` style verbosity mapping.
@@ -145,6 +146,22 @@ resource limits, authentication, TLS, or other NATS server behavior. Use
 the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
+
+## Dependency health
+
+```go
+checks, err := health.New(4,
+    health.Check{Name: "database", Run: db.PingContext},
+    health.Check{Name: "cache", Run: cache.Ping, Optional: true},
+)
+if err != nil { return err }
+mux.Handle("GET /ready", checks.Handler(3*time.Second))
+```
+
+The concurrency limit is shared across reports. Checks must honor context
+cancellation. The HTTP response exposes only status: healthy and degraded
+return 200; required failures and overall timeouts return 503. For local
+inspection use `checks.Check(ctx)`. Errors are excluded from JSON.
 
 ## Partial initialization
 

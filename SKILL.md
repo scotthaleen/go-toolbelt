@@ -64,6 +64,11 @@ Startup shape is explicit and caller-owned. Use `app.WithConcurrentStartup` only
 
 ## Infrastructure Components
 
+- Use `health.New(limit, checks...)` for on-demand dependency reports. Expose
+  `Handler(timeout)` on an app-owned readiness route. Use separate liveness
+  policy. A dependency probe must honor cancellation; optional failures
+  degrade readiness reports without rejecting traffic.
+
 - Use `sqlite.Config.Migrate` or `postgres.Config.Migrate` to integrate an
   application-owned versioned migration system such as Goose.
 - Use `httpserver` when an application supplies a standard `http.Handler`; the
