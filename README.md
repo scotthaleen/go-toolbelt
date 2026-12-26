@@ -22,10 +22,12 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `process`: streaming process execution with event sinks and cancellation.
 - `processlock`: lifecycle-owned exclusive process locks for Linux, macOS, and Windows.
 - `privatedir`: current-user-private application directory creation and validation.
+- `retry`: cancelable operation retries with capped exponential backoff and optional jitter.
 - `sqlite`: a small `go-app` component that owns a SQLite `*sql.DB` lifecycle.
 - `strictjson`: bounded, standard-library-only JSON decoding with recursive
   duplicate-name rejection and redacted structural errors.
 - `testkit`: lifecycle contract tests for `app.Provider` implementations.
+- `supervisor`: restartable worker functions with per-worker budgets and failure escalation.
 - `workerpool`: bounded workers, cancelable queue admission and ordered shutdown.
 
 The SQLite and PostgreSQL components accept application-owned migration
@@ -140,6 +142,34 @@ resource limits, authentication, TLS, or other NATS server behavior. Use
 the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
+
+## Retries and supervision
+
+Use retries for individual operations that are safe to repeat. `Attempts`
+includes the initial call. Supply `RetryIf` to exclude permanent errors.
+
+```go
+backoff := retry.Backoff{Initial: time.Second, Max: 30*time.Second, Jitter: true}
+err := retry.Do(ctx, retry.Policy{Attempts: 3, Backoff: backoff}, fetch)
+```
+
+For long-running workers, use `supervisor.New` and either `s.Run(ctx)` or
+`app.Managed(s)`:
+
+```go
+s, err := supervisor.New(supervisor.Worker{
+    Name: "consumer", Run: consume, Policy: supervisor.OnFailure,
+    MaxRestarts: 5, Window: time.Minute, Backoff: backoff,
+})
+if err != nil { return err }
+```
+
+`Never` (default) propagates failures immediately. `OnFailure` restarts
+only failed calls. `Always` also restarts clean exits. Each worker cleans
+up before returning and must respect cancellation. Exceeding the rolling
+restart budget cancels siblings, returns `supervisor.ErrExhausted` with
+the last error and requests application shutdown when managed. Panics
+are not recovered. Avoid stacking retries without a total time budget.
 
 ## Bounded work
 
