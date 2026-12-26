@@ -22,6 +22,8 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `process`: streaming process execution with event sinks and cancellation.
 - `processlock`: lifecycle-owned exclusive process locks for Linux, macOS, and Windows.
 - `privatedir`: current-user-private application directory creation and validation.
+- `replay` (experimental): record typed operations and selected HTTP interactions,
+  then replay independent executions offline with divergence checks.
 - `retry`: cancelable operation retries with capped exponential backoff and optional jitter.
 - `sqlite`: a small `go-app` component that owns a SQLite `*sql.DB` lifecycle.
 - `strictjson`: bounded, standard-library-only JSON decoding with recursive
@@ -142,6 +144,50 @@ resource limits, authentication, TLS, or other NATS server behavior. Use
 the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
+
+## Offline replay (experimental)
+
+```go
+ctx := replay.WithExecution(context.Background(), "order-17")
+r := replay.NewRecorder()
+stock, err := replay.Record(ctx, r, "stock", 42, lookupStock)
+if err != nil { return err }
+
+snapshot := r.Recording()
+p := replay.NewPlayer(snapshot)
+again, err := replay.Replay[int](ctx, p, "stock", 42)
+if err != nil { return err }
+if stock != again { return errors.New("stock changed") }
+return p.Verify()
+```
+
+Here `lookupStock` has signature `func(context.Context, int) (int, error)`.
+Use a distinct non-sensitive execution ID for each concurrent workflow.
+Within one ID calls are sequential. Overlapping recordings return `ErrBusy`.
+Join callers before taking a snapshot or calling `Verify`. Verification
+reports extra, mismatched and unused interactions. It checks consumption;
+assert business outcomes separately.
+
+For HTTP, set the live client's `Transport` to `r.HTTP(http.DefaultTransport)`
+and the offline client's to `p.HTTP()`. Supply the execution context on each
+request. The offline transport never contacts a server. Only bodyless GET and
+HEAD are supported. Matching uses the method and a digest of host and URL.
+Headers are ignored; avoid redirects and separate header-dependent variants
+by execution ID. A URL digest is not encryption. Use synthetic URLs.
+
+By default the adapter records status only. Reading an omitted body returns
+`ErrBodyOmitted`. To capture selected data, pass `replay.WithResponseBody(filter)`
+to `r.HTTP`, with a concurrency-safe `func([]byte) ([]byte, error)` that
+returns only approved fields. This buffers up to 1 MiB per body and rejects
+larger bodies or filter failures. The live caller sees the original body.
+
+Use `json.Marshal(snapshot)` and `json.Unmarshal(data, &recording)` with a
+fresh `replay.Recording` for trusted fixtures. Typed operations store JSON
+requests and successful results verbatim in memory. Project sensitive inputs
+to safe types before recording. Use stable JSON encodings for matching.
+Generic failures replay as `ErrRecorded`; cancellation and deadline errors
+retain their context sentinels. The package does not simulate latency,
+redelivery or dependencies between executions.
 
 ## Retries and supervision
 
