@@ -9,6 +9,7 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `ai`: Charm Fantasy-backed AI client component.
 - `artifact`: content hash metadata and content-addressed filesystem staging.
 - `cleanup`: reverse-order rollback and ownership transfer for acquired resources.
+- `diagnostics`: JSON-ready lifecycle summaries and optional dependency health.
 - `echoserver`: Echo router and HTTP server components.
 - `embeddednats`: embedded NATS server with ephemeral JetStream support.
 - `eventbus`: typed, best-effort in-process event fan-out. `broker.Stats()`
@@ -146,6 +147,22 @@ resource limits, authentication, TLS, or other NATS server behavior. Use
 the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
+
+## Operational diagnostics
+
+Pass `app.WithObserver(d.Observe)` during assembly, where `d` is a
+`diagnostics.Recorder`. Use unique, non-sensitive names. For a trusted
+status command, supply the application version and an optional health report:
+
+```go
+report := checks.Check(ctx)
+return json.NewEncoder(os.Stdout).Encode(d.Snapshot(version, &report))
+```
+
+Each component entry reports its last completed callback, duration in
+nanoseconds, and failure flag. `Snapshot(version, nil)` skips health details.
+Version 1 of the report excludes error objects and messages. Names remain
+visible. Keep access controls, logging and process state in the application.
 
 ## Dependency health
 

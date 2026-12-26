@@ -55,13 +55,29 @@ a := app.New(ctx,
 
 Startup shape is explicit and caller-owned. Use `app.WithConcurrentStartup` only for independent components that can safely start together. Do not add dependency graph solving here.
 
-## Examples
+## Runtime and testing choices
+
+- For bounded job submission use `workerpool.New` with positive worker and
+  queue limits. Register the pool before producers. Choose between draining
+  and cancellation and reserve time for the pool's `Stop` callback.
+- Apply `retry.Do` only to operations safe to repeat. Limit attempts, filter
+  permanent failures and keep the parent deadline. Use `supervisor` for
+  restartable worker functions. Each attempt owns its cleanup. Set explicit
+  restart budgets and avoid overlapping retry policies.
+- Pass `diagnostics.Recorder.Observe` as a bound method to `app.WithObserver`.
+  Use unique component names. `Snapshot(version, checks)` reports completed
+  callbacks separately from optional health checks. Keep status JSON on
+  stdout, logs on stderr, and detailed reports behind trusted boundaries.
+- Use `eventbus` for best-effort delivery. Check `Stats()` for subscriber
+  drops. Use durable application storage when every message matters.
 
 Use `testkit.TestComponent` for providers that support repeated stop and
 deadline recovery. Use `testkit.FailWriter` for partial writes and
 `testkit.ScriptedTransport` for a known HTTP sequence. Check `Verify` and
 the business result. Use `replay` for sanitized, trusted recordings, one
 execution ID per independent workflow. Keep secrets out of typed recordings.
+
+## Examples
 
 - `examples/sqlite`: minimal lifecycle component usage.
 - `examples/advanced-jobs`: capability plus HTTP and CLI adapters.
