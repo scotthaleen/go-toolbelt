@@ -26,6 +26,7 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `strictjson`: bounded, standard-library-only JSON decoding with recursive
   duplicate-name rejection and redacted structural errors.
 - `testkit`: lifecycle contract tests for `app.Provider` implementations.
+- `workerpool`: bounded workers, cancelable queue admission and ordered shutdown.
 
 The SQLite and PostgreSQL components accept application-owned migration
 callbacks, allowing integration with Goose or another versioned migration
@@ -139,6 +140,20 @@ resource limits, authentication, TLS, or other NATS server behavior. Use
 the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
+
+## Bounded work
+
+```go
+pool, err := workerpool.New(workerpool.Config{Workers: 8, QueueSize: 64},
+    func(ctx context.Context, job Job) { process(ctx, job) })
+if err != nil { return err }
+```
+
+Register with `app.Managed(pool)` before producers, or call `Start` and
+`Stop` yourself. `Submit(ctx, job)` waits for capacity; `TrySubmit(job)`
+returns `workerpool.ErrFull` immediately on saturation. Handlers own job
+errors. Shutdown drains by default. `CancelOnStop: true` or a shutdown
+deadline cancels handlers and skips queued work. Handlers must cooperate.
 
 ## Component contract tests
 
