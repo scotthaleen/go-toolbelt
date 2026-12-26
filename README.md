@@ -10,7 +10,10 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `artifact`: content hash metadata and content-addressed filesystem staging.
 - `echoserver`: Echo router and HTTP server components.
 - `embeddednats`: embedded NATS server with ephemeral JetStream support.
-- `eventbus`: typed, best-effort in-process event fan-out.
+- `eventbus`: typed, best-effort in-process event fan-out. `broker.Stats()`
+  reports publications, per-subscriber deliveries and drops, and current
+  subscribers. `JSONPublisherWithError[T](w, onError)` reports write and
+  encoding errors to a concurrency-safe callback.
 - `httpserver`: router-independent standard-library HTTP server lifecycle.
 - `localgateway`: protected local HTTP over Unix domain sockets or Windows named pipes.
 - `logging`: `log/slog` setup helpers, including `-v/-vv/-vvv` style verbosity mapping.
