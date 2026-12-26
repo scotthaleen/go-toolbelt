@@ -99,10 +99,11 @@ func (m *JobManager) StartJob(parent context.Context, duration time.Duration) Jo
 	m.jobs[id] = job
 	m.cancels[id] = cancel
 	m.wg.Add(1)
+	snapshot := *job
 	m.mu.Unlock()
 
 	go m.run(ctx, id, duration)
-	return *job
+	return snapshot
 }
 
 func (m *JobManager) CancelJob(id int) bool {
@@ -146,8 +147,10 @@ func (m *JobManager) run(ctx context.Context, id int, duration time.Duration) {
 		job.Status = status
 		job.EndedAt = &endedAt
 	}
+	cancel := m.cancels[id]
 	delete(m.cancels, id)
 	m.mu.Unlock()
+	cancel()
 }
 
 type JobHTTP struct {
