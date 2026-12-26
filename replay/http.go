@@ -59,8 +59,10 @@ func requestKey(req *http.Request) (string, error) {
 }
 
 // HTTPOption configures recording for a single transport.
-type HTTPOption func(*httpConfig)
-type httpConfig struct{ filter func([]byte) ([]byte, error) }
+type (
+	HTTPOption func(*httpConfig)
+	httpConfig struct{ filter func([]byte) ([]byte, error) }
+)
 
 // WithResponseBody opts into buffering and filtering bodies up to 1 MiB.
 // Only the filter's output is stored; live callers receive the original bytes.

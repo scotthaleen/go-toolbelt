@@ -13,12 +13,14 @@ import (
 )
 
 // Option customizes TestComponent.
-type Option func(*config)
-type config struct {
-	deps     []app.Option
-	released func(*testing.T, app.Provider)
-	leaks    bool
-}
+type (
+	Option func(*config)
+	config struct {
+		deps     []app.Option
+		released func(*testing.T, app.Provider)
+		leaks    bool
+	}
+)
 
 // WithDependencies supplies registry options such as app.WithDependency.
 func WithDependencies(opts ...app.Option) Option {

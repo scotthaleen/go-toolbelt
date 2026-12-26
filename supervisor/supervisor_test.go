@@ -16,8 +16,10 @@ func TestBudgetAndSiblingCancellation(t *testing.T) {
 		calls := 0
 		failure := errors.New("offline")
 		var siblingCause error
-		s, err := New(Worker{Name: "consumer", Policy: OnFailure, MaxRestarts: 2, Window: time.Minute,
-			Run: func(context.Context) error { calls++; return failure }},
+		s, err := New(Worker{
+			Name: "consumer", Policy: OnFailure, MaxRestarts: 2, Window: time.Minute,
+			Run: func(context.Context) error { calls++; return failure },
+		},
 			Worker{Name: "sibling", Run: func(ctx context.Context) error { <-ctx.Done(); siblingCause = context.Cause(ctx); return ctx.Err() }})
 		if err != nil {
 			t.Fatal(err)

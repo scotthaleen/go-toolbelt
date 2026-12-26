@@ -31,6 +31,16 @@ Delivery adapters:
 
 ## go-app Usage
 
+Keep typed configuration independent of parser libraries. Document precedence,
+normalize defaults, and validate before opening resources. Keep constructors
+free of I/O. Pass narrow interfaces or functions directly to business logic.
+
+Use `cleanup.Stack` when one component acquires several resources. Register
+each release immediately with `Add` or `AddContext`. Defer rollback with a
+fresh bounded context and join cleanup errors with the startup error. On
+success transfer ownership to `Stop` with `Commit`. Committed actions execute
+only once; keep explicit cleanup logic when retrying failed stops is required.
+
 ```go
 a := app.New(ctx,
 	app.WithSequentialStartup(

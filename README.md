@@ -8,6 +8,7 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 
 - `ai`: Charm Fantasy-backed AI client component.
 - `artifact`: content hash metadata and content-addressed filesystem staging.
+- `cleanup`: reverse-order rollback and ownership transfer for acquired resources.
 - `echoserver`: Echo router and HTTP server components.
 - `embeddednats`: embedded NATS server with ephemeral JetStream support.
 - `eventbus`: typed, best-effort in-process event fan-out. `broker.Stats()`
@@ -145,6 +146,32 @@ the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
 
+## Partial initialization
+
+In a component's `Start(ctx)` with a named `err` return, register each
+release immediately after acquisition. Use a fresh, bounded cleanup context:
+
+```go
+var stack cleanup.Stack
+defer func() {
+    rollback, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+    defer cancel()
+    err = errors.Join(err, stack.Rollback(rollback))
+}()
+db, err := openDB(ctx)
+if err != nil { return err }
+stack.Add(db.Close)
+consumer, err := startConsumer(ctx, db)
+if err != nil { return err }
+stack.AddContext(consumer.Stop)
+s.stop = stack.Commit()
+return nil
+```
+
+`Stop(ctx)` calls `s.stop(ctx)`. Every action runs once, including after a
+deadline. Actions must cooperate with cancellation. Use component-specific
+logic if a failed stop must be retried.
+
 ## Offline replay (experimental)
 
 ```go
@@ -264,8 +291,10 @@ task vet
 task check
 ```
 
-`task fmt` runs `gofumpt` through `go run`, so `task` is the only extra command expected locally.
+Use `task check` as the completion check. It runs pinned `gofumpt` through
+`go run`, then tests and vets the module. Run `go test -race ./...` for
+concurrency changes.
 
 ## go-app Dependency
 
-Components and examples use the published `github.com/scotthaleen/go-app` module, currently at `v1.1.0`.
+Components and examples use the published `github.com/scotthaleen/go-app` module, currently at `v1.1.1`.

@@ -4,7 +4,7 @@ tasks:
   fmt:
     desc: Format Go files with gofumpt
     cmds:
-      - go run mvdan.cc/gofumpt@latest -w .
+      - go run mvdan.cc/gofumpt@v0.10.0 -w .
 
   test:
     desc: Run tests
