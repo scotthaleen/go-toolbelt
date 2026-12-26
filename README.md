@@ -22,6 +22,7 @@ Packages here may evolve faster than the stable `go-app` lifecycle core as appli
 - `sqlite`: a small `go-app` component that owns a SQLite `*sql.DB` lifecycle.
 - `strictjson`: bounded, standard-library-only JSON decoding with recursive
   duplicate-name rejection and redacted structural errors.
+- `testkit`: lifecycle contract tests for `app.Provider` implementations.
 
 The SQLite and PostgreSQL components accept application-owned migration
 callbacks, allowing integration with Goose or another versioned migration
@@ -136,6 +137,22 @@ the package defaults. Set `DontListen` and use `ConnectInProcess` when a test
 must not open a TCP socket. The in-process path does not test TCP or TLS
 transport behavior.
 
+## Component contract tests
+
+```go
+func TestServer(t *testing.T) {
+    testkit.TestComponent(t, func() app.Provider {
+        return httpserver.New(httpserver.Config{Addr: "127.0.0.1:0"}, http.NewServeMux())
+    }, testkit.WithLeakCheck())
+}
+```
+
+Supply a fresh provider per case. The suite checks pre-canceled startup,
+rollback after downstream failure, repeated stop and retry after an expired
+deadline. Use `WithReleased` to assert resource cleanup, and `WithDependencies`
+for registry values. Leak checks require serial tests. Test failures inside
+the provider's own initialization separately using provider-specific faults.
+
 ## Development
 
 This module targets Go 1.26.4. Consumers using an older Go version must update
@@ -157,4 +174,4 @@ task check
 
 ## go-app Dependency
 
-Components and examples use the published `github.com/scotthaleen/go-app` module, currently at `v1.0.0`.
+Components and examples use the published `github.com/scotthaleen/go-app` module, currently at `v1.1.0`.
